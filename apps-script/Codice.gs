@@ -120,21 +120,7 @@ function giornaliero() {
   });
   // clip approvate -> YouTube
   iteraCartella(CARTELLE.approvati, function (f, meta) {
-    if (meta.youtube) return;
-    var vid = YouTube.Videos.insert({
-      snippet: {
-        title: (meta.titolo || f.getName().replace('.mp4', '')).substring(0, 100),
-        description: 'Padel School Sport & Services\nhttps://sportandservicespadel.it',
-        categoryId: '17', tags: ['padel', 'Sport & Services', 'padel school']
-      },
-      status: { privacyStatus: 'public', selfDeclaredMadeForKids: false }
-    }, 'snippet,status', f.getBlob());
-    meta.youtube = vid.id;
-    f.setDescription(JSON.stringify(meta));
-    if (meta.riga) {
-      st.getRange(meta.riga, C.stato).setValue('su YouTube');
-      st.getRange(meta.riga, C.youtube).setValue('https://youtu.be/' + vid.id);
-    }
+    if (!meta.youtube) pubblica(f, meta);
   });
   // avviso per le clip da approvare
   dati = st.getDataRange().getValues();
@@ -151,6 +137,91 @@ function giornaliero() {
       '\n\nSe va bene spostala in "3 Approvati", altrimenti in "4 Da rifare".\n' +
       'https://drive.google.com/drive/folders/' + CARTELLE.approvare);
   }
+}
+
+function pubblica(f, meta) {
+  var vid = YouTube.Videos.insert({
+    snippet: {
+      title: (meta.titolo || f.getName().replace('.mp4', '')).substring(0, 100),
+      description: 'Padel School Sport & Services\nhttps://sportandservicespadel.it',
+      categoryId: '17', tags: ['padel', 'Sport & Services', 'padel school']
+    },
+    status: { privacyStatus: 'public', selfDeclaredMadeForKids: false }
+  }, 'snippet,status', f.getBlob());
+  meta.youtube = vid.id;
+  f.setDescription(JSON.stringify(meta));
+  if (meta.riga) {
+    var st = foglioStato();
+    st.getRange(meta.riga, C.stato).setValue('su YouTube');
+    st.getRange(meta.riga, C.youtube).setValue('https://youtu.be/' + vid.id);
+  }
+  return vid.id;
+}
+
+// ---------------------------------------------------------------- pagina "Videoclip" del Planner (App web)
+var NOMI_MODELLI = { spot: 'Spot', cinema: 'Cinema', glitch: 'Glitch', ralenti: 'Ralenti', schermo: 'Schermo diviso' };
+
+function doPost(e) {
+  var q = {};
+  try { q = JSON.parse(e.postData.contents || '{}'); } catch (x) { q = {}; }
+  var pw = PROP.getProperty('PLANNER_PASSWORD');
+  var out;
+  try {
+    if (!pw || q.pw !== pw) out = { errore: 'password' };
+    else if (q.op === 'approva') out = approva(q.id);
+    else if (q.op === 'modifica') out = modifica(q.id, q.testo);
+    else if (q.op === 'scarta') out = scarta(q.id);
+    else out = elenco();
+  } catch (err) {
+    out = { errore: String(err).substring(0, 200) };
+  }
+  return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
+}
+
+function elenco() {
+  var st = foglioStato(), clip = [], corso = [];
+  iteraCartella(CARTELLE.approvare, function (f, meta) {
+    try { f.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch (x) {}
+    clip.push({
+      id: f.getId(), nome: f.getName().replace('.mp4', ''),
+      descr: meta.riga ? String(st.getRange(meta.riga, C.descr).getValue()) : '',
+      data: Utilities.formatDate(f.getDateCreated(), 'Europe/Rome', 'dd/MM HH:mm'), t: f.getDateCreated().getTime()
+    });
+  });
+  clip.sort(function (a, b) { return b.t - a.t; });
+  var dati = st.getDataRange().getValues();
+  for (var i = 1; i < dati.length; i++) {
+    if (/attesa|montaggio/.test(dati[i][C.stato - 1])) corso.push(String(dati[i][C.descr - 1]).split(',')[0] + ' – ' + dati[i][C.modello - 1]);
+  }
+  return { clip: clip, corso: corso };
+}
+
+function approva(id) {
+  var f = DriveApp.getFileById(id);
+  var meta = JSON.parse(f.getDescription() || '{}');
+  f.moveTo(DriveApp.getFolderById(CARTELLE.approvati));
+  var yt = pubblica(f, meta);
+  return { ok: true, youtube: 'https://youtu.be/' + yt };
+}
+
+function modifica(id, testo) {
+  var f = DriveApp.getFileById(id);
+  var meta = JSON.parse(f.getDescription() || '{}');
+  if (!meta.riga) return { errore: 'clip senza richiesta' };
+  var st = foglioStato();
+  var d = String(st.getRange(meta.riga, C.descr).getValue());
+  st.getRange(meta.riga, C.descr).setValue(d + ', ' + String(testo || '').replace(/\n/g, ', '));
+  st.getRange(meta.riga, C.modello).setValue(NOMI_MODELLI[meta.modello] || 'Spot');
+  st.getRange(meta.riga, C.avvisato).setValue('');
+  f.setTrashed(true);
+  avvia(meta.riga);
+  return { ok: true };
+}
+
+function scarta(id) {
+  var f = DriveApp.getFileById(id);
+  f.setTrashed(true);
+  return { ok: true };
 }
 
 // ---------------------------------------------------------------- prova con il video già in "1 Da montare"
