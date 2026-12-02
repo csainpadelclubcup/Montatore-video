@@ -24,7 +24,7 @@ W, H, FPS = 1280, 720, 30
 QUI = os.path.dirname(os.path.abspath(__file__))
 F_ANTON = os.path.join(QUI, "fonts", "Anton-Regular.ttf")
 F_MONT = os.path.join(QUI, "fonts", "Montserrat.ttf")
-INTRO, OUTRO = 2.5, 3.0
+INTRO, OUTRO = 2.5, 4.0
 SCENA = {15: 2.4, 30: 3.4, 45: 4.2, 60: 5.0}
 
 
@@ -484,19 +484,26 @@ class Montatore:
 
     def outro(self, enc):
         m = self.mod
-        lg = strato_testo([("IMG", logo(920), (W / 2, 300))])
-        t3 = strato_testo([("sportandservicespadel.it", font(F_MONT, 32, "SemiBold"), m["accento2"], (W / 2, 520))])
+        lg = strato_testo([("IMG", logo(640), (W / 2, 150))])
+        t1 = strato_testo([("VIENI A GIOCARE CON NOI!", font(F_ANTON, 70), m["testo"], (W / 2, 330))])
+        t2 = strato_testo([("PADEL SCHOOL · SPORT & SERVICES", font(F_MONT, 26, "SemiBold"), m["accento"], (W / 2, 418))])
+        t3 = strato_testo([("sportandservicespadel.it", font(F_MONT, 30, "SemiBold"), m["testo"], (W / 2, 510))])
+        t4 = strato_testo([("sportandservices@libero.it  ·  Tel. 393 330 3652", font(F_MONT, 26, "Medium"), m["testo"], (W / 2, 560))])
         n = int(OUTRO * FPS)
         for i in range(n):
             t = i / FPS
             F = self.fondo()
-            pe = ease(t / 0.6)
-            testo_su(F, lg, op=pe, dy=(1 - pe) * 30)
-            p = ease((t - 0.5) / 0.4)
+            pe = ease(t / 0.5)
+            testo_su(F, lg, op=pe, dy=(1 - pe) * -25)
+            pe = ease((t - 0.3) / 0.45)
+            testo_su(F, t1, op=pe, dy=(1 - pe) * 40)
+            p = ease((t - 0.6) / 0.4)
             if p > 0:
-                lw = 470 * p
-                cv2.rectangle(F, (int(W / 2 - lw / 2), 455), (int(W / 2 + lw / 2), 460), [int(c) for c in bgr(m["accento"])], -1)
-            testo_su(F, t3, op=ease((t - 0.7) / 0.4))
+                lw = 520 * p
+                cv2.rectangle(F, (int(W / 2 - lw / 2), 380), (int(W / 2 + lw / 2), 384), [int(c) for c in bgr(m["accento"])], -1)
+            testo_su(F, t2, op=ease((t - 0.8) / 0.4))
+            testo_su(F, t3, op=ease((t - 1.1) / 0.4))
+            testo_su(F, t4, op=ease((t - 1.3) / 0.4))
             if t > OUTRO - 0.6:
                 F = (F * (1 - (t - (OUTRO - 0.6)) / 0.6)).astype(np.uint8)
             if m.get("bande"):
