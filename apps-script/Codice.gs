@@ -13,7 +13,7 @@ var REPO = 'csainpadelclubcup/montatore-video';
 var MAIL = 'gianluca.micarelli@gmail.com';
 var PROP = PropertiesService.getScriptProperties();
 // Colonne del foglio "Stato"
-var C = { data: 1, video: 2, descr: 3, durata: 4, modello: 5, stato: 6, clip: 7, youtube: 8, avvisato: 9 };
+var C = { data: 1, video: 2, descr: 3, durata: 4, modello: 5, stato: 6, clip: 7, youtube: 8, avvisato: 9, sport: 10 };
 
 // ---------------------------------------------------------------- 1. da eseguire una volta
 function impostaTutto() {
@@ -30,7 +30,7 @@ function impostaTutto() {
   var ss = SpreadsheetApp.create('Montaggio videoclip - Richieste');
   form.setDestination(FormApp.DestinationType.SPREADSHEET, ss.getId());
   var st = ss.insertSheet('Stato');
-  st.appendRow(['Data', 'Video', 'Descrizione', 'Durata', 'Modello', 'Stato', 'Clip', 'YouTube', 'Avvisato']);
+  st.appendRow(['Data', 'Video', 'Descrizione', 'Durata', 'Modello', 'Stato', 'Clip', 'YouTube', 'Avvisato', 'Sport']);
   st.setFrozenRows(1);
   [form.getId(), ss.getId()].forEach(function (id) { DriveApp.getFileById(id).moveTo(cart); });
   PROP.setProperty('FORM', form.getId());
@@ -61,9 +61,9 @@ function nuovaRichiesta(e) {
   avvia(riga);
 }
 
-function aggiungiRiga(videoId, descr, durata, modello, musicaId) {
+function aggiungiRiga(videoId, descr, durata, modello, musicaId, sport) {
   var st = foglioStato();
-  st.appendRow([new Date(), 'https://drive.google.com/file/d/' + videoId + '/view', descr, durata, modello, 'in attesa', '', '', '']);
+  st.appendRow([new Date(), 'https://drive.google.com/file/d/' + videoId + '/view', descr, durata, modello, 'in attesa', '', '', '', sport || 'Padel']);
   var riga = st.getLastRow();
   st.getRange(riga, C.video).setNote(musicaId ? 'musica:' + musicaId : '');
   return riga;
@@ -72,17 +72,18 @@ function aggiungiRiga(videoId, descr, durata, modello, musicaId) {
 // ---------------------------------------------------------------- 3. invio al montatore
 function avvia(riga) {
   var st = foglioStato();
-  var row = st.getRange(riga, 1, 1, 9).getValues()[0];
+  var row = st.getRange(riga, 1, 1, 10).getValues()[0];
+  var sport = String(row[C.sport - 1] || 'Padel');
   var videoId = idDa(row[C.video - 1]);
   var nota = st.getRange(riga, C.video).getNote();
   var musicaId = nota.indexOf('musica:') === 0 ? nota.substring(7) : '';
   var descr = String(row[C.descr - 1]);
-  var t = titolo(descr);
+  var t = titolo(descr, sport);
   var d = {
     video: videoId, musica: musicaId, descrizione: descr, durata: String(row[C.durata - 1]),
     modello: String(row[C.modello - 1]), nome_file: t.file, titolo: t.youtube,
     cartella: CARTELLE.approvare, foglio: PROP.getProperty('FOGLIO'),
-    intervallo: 'Stato!F' + riga + ':G' + riga, riga: riga
+    intervallo: 'Stato!F' + riga + ':G' + riga, riga: riga, sport: sport
   };
   var res = UrlFetchApp.fetch('https://api.github.com/repos/' + REPO + '/dispatches', {
     method: 'post', contentType: 'application/json', muteHttpExceptions: true,
@@ -143,8 +144,8 @@ function pubblica(f, meta) {
   var vid = YouTube.Videos.insert({
     snippet: {
       title: (meta.titolo || f.getName().replace('.mp4', '')).substring(0, 100),
-      description: 'Padel School Sport & Services\nhttps://sportandservicespadel.it',
-      categoryId: '17', tags: ['padel', 'Sport & Services', 'padel school']
+      description: (meta.sport || 'Padel') + ' School Sport & Services\nhttps://sportandservicespadel.it',
+      categoryId: '17', tags: [(meta.sport || 'Padel').toLowerCase(), 'Sport & Services', (meta.sport || 'Padel').toLowerCase() + ' school']
     },
     status: { privacyStatus: 'public', selfDeclaredMadeForKids: false }
   }, 'snippet,status', f.getBlob());
@@ -242,7 +243,7 @@ function sessioneCaricamento(nome, tipo, dimensione, musica) {
 
 function nuovoMontaggio(q) {
   if (!q.id) return { errore: 'manca il video' };
-  var riga = aggiungiRiga(q.id, q.descr || '', q.durata || '30 secondi', q.modello || 'Spot', q.musica || '');
+  var riga = aggiungiRiga(q.id, q.descr || '', q.durata || '30 secondi', q.modello || 'Spot', q.musica || '', q.sport || 'Padel');
   avvia(riga);
   return { ok: true, stato: foglioStato().getRange(riga, C.stato).getValue() };
 }
@@ -275,14 +276,15 @@ function idDa(link) {
   return m ? m[0] : '';
 }
 
-function titolo(descr) {
+function titolo(descr, sport) {
   var parti = descr.split(/[,;\n]/).map(function (s) { return s.trim(); }).filter(function (s) {
     return s && !/magli|t-shirt|divisa/i.test(s) && !/\d+\s*[-–]\s*\d/.test(s);
   });
-  var nome = parti[0] || 'Padel';
+  sport = sport || 'Padel';
+  var nome = parti[0] || sport;
   var colpo = parti[1] || '';
   var base = colpo ? colpo.charAt(0).toUpperCase() + colpo.slice(1) + ' - ' + nome : nome;
-  return { file: base, youtube: base + ' | Sport & Services Padel' };
+  return { file: base, youtube: base + ' | Sport & Services ' + sport };
 }
 
 function iteraCartella(id, fn) {

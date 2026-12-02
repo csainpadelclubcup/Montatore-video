@@ -103,9 +103,9 @@ def main():
     for m in lista:
         out = "lavoro/%s.mp4" % m
         print("Monto modello", m, flush=True)
-        r = monta(video, P.get("descrizione", ""), P.get("durata", "30"), m, out, brano)
+        r = monta(video, P.get("descrizione", ""), P.get("durata", "30"), m, out, brano, P.get("sport"))
         nome = "%s - %s.mp4" % (nome_base, MODELLI[m]["nome"])
-        meta = json.dumps({"riga": P.get("riga"), "modello": m, "titolo": P.get("titolo", nome_base)})
+        meta = json.dumps({"riga": P.get("riga"), "modello": m, "titolo": P.get("titolo", nome_base), "sport": P.get("sport", "Padel")})
         cestina_uguali(nome, P["cartella"], P.get("riga"), m)
         fid = carica(out, nome, P["cartella"], meta)
         anteprima(out, m)

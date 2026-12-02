@@ -320,9 +320,12 @@ def sfondo(mod):
     return np.clip(img, 0, 255).astype(np.uint8)
 
 
+SPORT = "Padel"
+
+
 def logo(larghezza):
-    """Logo ufficiale Sport & Services Padel (fondo trasparente)."""
-    im = Image.open(os.path.join(QUI, "logo.png")).convert("RGBA")
+    """Logo ufficiale Sport & Services Padel / Tennis (fondo trasparente)."""
+    im = Image.open(os.path.join(QUI, "logo_tennis.png" if SPORT == "Tennis" else "logo.png")).convert("RGBA")
     h = int(im.height * larghezza / im.width)
     return im.resize((larghezza, h), Image.LANCZOS)
 
@@ -453,13 +456,13 @@ class Montatore:
 
     def intro(self, enc):
         m, inf = self.mod, self.info
-        titolo = (inf["corr"]["titolo"] or inf["colpo"] or "PADEL").upper()
+        titolo = (inf["corr"]["titolo"] or inf["colpo"] or SPORT).upper()
         fT = adatta(titolo, F_ANTON, 104, 1100)
         lg = strato_testo([("IMG", logo(560), (W / 2, 175))])
         tt = strato_testo([(titolo, fT, m["testo"], (W / 2, 365))])
         tw = fT.getbbox(titolo)[2] + 60
         nm = strato_testo([(inf["nome"] or "Sport & Services", font(F_MONT, 34, "SemiBold"), m["accento2"], (W / 2, 482))])
-        sub = strato_testo([("Padel School · Sport & Services", font(F_MONT, 25, "Medium"), "#c9d2e3", (W / 2, 532))])
+        sub = strato_testo([(SPORT + " School · Sport & Services", font(F_MONT, 25, "Medium"), "#c9d2e3", (W / 2, 532))])
         n = int(INTRO * FPS)
         for i in range(n):
             t = i / FPS
@@ -486,7 +489,7 @@ class Montatore:
         m = self.mod
         lg = strato_testo([("IMG", logo(640), (W / 2, 150))])
         t1 = strato_testo([("VIENI A GIOCARE CON NOI!", font(F_ANTON, 70), m["testo"], (W / 2, 330))])
-        t2 = strato_testo([("PADEL SCHOOL · SPORT & SERVICES", font(F_MONT, 26, "SemiBold"), m["accento"], (W / 2, 418))])
+        t2 = strato_testo([(SPORT.upper() + " SCHOOL · SPORT & SERVICES", font(F_MONT, 26, "SemiBold"), m["accento"], (W / 2, 418))])
         t3 = strato_testo([("sportandservicespadel.it", font(F_MONT, 30, "SemiBold"), m["testo"], (W / 2, 510))])
         t4 = strato_testo([("sportandservices@libero.it  ·  Tel. 393 330 3652", font(F_MONT, 26, "Medium"), m["testo"], (W / 2, 560))])
         n = int(OUTRO * FPS)
@@ -675,7 +678,7 @@ def piano(src, info, mod, durata):
             pos += need[i]
     scene = []
     parole = mod["parole"]
-    colpo = info["colpo"] or (info["corr"]["titolo"] or "").capitalize() or "Padel"
+    colpo = info["colpo"] or (info["corr"]["titolo"] or "").capitalize() or SPORT
     sotto = colpo[:1].upper() + colpo[1:]
     for i in range(n):
         start, lung = pezzi[i]
@@ -722,7 +725,9 @@ def _mappa(seg, pos, need):
 
 
 # ---------------------------------------------------------------- main
-def monta(video, descrizione, durata, modello, out, brano=None):
+def monta(video, descrizione, durata, modello, out, brano=None, sport=None):
+    global SPORT
+    SPORT = "Tennis" if str(sport or "").strip().lower().startswith("tennis") else "Padel"
     mod = MODELLI.get(modello, MODELLI["spot"])
     durata = leggi_durata(durata)
     info = leggi_descrizione(descrizione)
@@ -777,6 +782,7 @@ if __name__ == "__main__":
     ap.add_argument("--modello", default="spot")
     ap.add_argument("--musica", default=None)
     ap.add_argument("--out", default="clip.mp4")
+    ap.add_argument("--sport", default="Padel")
     a = ap.parse_args()
-    r = monta(a.video, a.descrizione, a.durata, a.modello, a.out, a.musica)
+    r = monta(a.video, a.descrizione, a.durata, a.modello, a.out, a.musica, a.sport)
     print("FATTO", r)
