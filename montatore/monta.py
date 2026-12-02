@@ -297,21 +297,11 @@ def sfondo(mod):
     return np.clip(img, 0, 255).astype(np.uint8)
 
 
-def logo(size=150):
-    s = 3
-    S = size * s
-    im = Image.new("RGBA", (S, S), (0, 0, 0, 0))
-    d = ImageDraw.Draw(im)
-    d.rounded_rectangle([0, 0, S - 1, S - 1], int(S * 0.13), fill=(255, 255, 255, 255))
-    d.rounded_rectangle([4 * s, 4 * s, S - 4 * s, S - 4 * s], int(S * 0.11), fill=(30, 71, 200, 255))
-    cx, top = S / 2, S * 0.2
-    cw, chh = S * 0.56, S * 0.21
-    pts = [(cx - cw / 2, top + chh), (cx - cw / 2, top + chh * 0.1), (cx - cw / 4, top + chh * 0.55),
-           (cx, top), (cx + cw / 4, top + chh * 0.55), (cx + cw / 2, top + chh * 0.1), (cx + cw / 2, top + chh)]
-    d.polygon(pts, fill=(251, 191, 36, 255))
-    f = font(F_ANTON, int(S * 0.27))
-    d.text((cx, S * 0.72), "S&S", font=f, fill=(255, 255, 255, 255), anchor="mm")
-    return im.resize((size, size), Image.LANCZOS)
+def logo(larghezza):
+    """Logo ufficiale Sport & Services Padel (fondo trasparente)."""
+    im = Image.open(os.path.join(QUI, "logo.png")).convert("RGBA")
+    h = int(im.height * larghezza / im.width)
+    return im.resize((larghezza, h), Image.LANCZOS)
 
 
 def strato_testo(elementi):
@@ -442,7 +432,7 @@ class Montatore:
         m, inf = self.mod, self.info
         titolo = (inf["colpo"] or "PADEL").upper()
         fT = adatta(titolo, F_ANTON, 104, 1100)
-        lg = strato_testo([("IMG", self.logo, (W / 2, 170))])
+        lg = strato_testo([("IMG", logo(560), (W / 2, 175))])
         tt = strato_testo([(titolo, fT, m["testo"], (W / 2, 365))])
         tw = fT.getbbox(titolo)[2] + 60
         nm = strato_testo([(inf["nome"] or "Sport & Services", font(F_MONT, 34, "SemiBold"), m["accento2"], (W / 2, 482))])
@@ -471,17 +461,14 @@ class Montatore:
 
     def outro(self, enc):
         m = self.mod
-        lg = strato_testo([("IMG", self.logo, (W / 2, 175))])
-        t1 = strato_testo([("SPORT & SERVICES", font(F_ANTON, 82), m["testo"], (W / 2, 330))])
-        t2 = strato_testo([("PADEL", font(F_ANTON, 56), m["accento"], (W / 2, 410))])
+        lg = strato_testo([("IMG", logo(920), (W / 2, 300))])
         t3 = strato_testo([("sportandservicespadel.it", font(F_MONT, 32, "SemiBold"), m["accento2"], (W / 2, 520))])
         n = int(OUTRO * FPS)
         for i in range(n):
             t = i / FPS
             F = self.fondo()
-            testo_su(F, lg, op=ease(t / 0.4), dy=(1 - ease(t / 0.4)) * -30)
-            testo_su(F, t1, op=ease((t - 0.15) / 0.4), dy=(1 - ease((t - 0.15) / 0.4)) * 40)
-            testo_su(F, t2, op=ease((t - 0.35) / 0.4))
+            pe = ease(t / 0.6)
+            testo_su(F, lg, op=pe, dy=(1 - pe) * 30)
             p = ease((t - 0.5) / 0.4)
             if p > 0:
                 lw = 470 * p
@@ -675,8 +662,7 @@ def monta(video, descrizione, durata, modello, out, brano=None):
     info = leggi_descrizione(descrizione)
     src = Sorgente(video)
     sc = piano(src, info, mod, durata)
-    lg = logo(150)
-    mt = Montatore(mod, info, lg)
+    mt = Montatore(mod, info, None)
     tmp = tempfile.mkdtemp()
     parti = []
     e = Encoder(os.path.join(tmp, "s00.mp4"))
