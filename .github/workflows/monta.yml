@@ -7,10 +7,6 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: montaggio
-  cancel-in-progress: false
-
 jobs:
   monta:
     runs-on: ubuntu-latest
