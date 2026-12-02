@@ -171,6 +171,8 @@ function doPost(e) {
     else if (q.op === 'approva') out = approva(q.id);
     else if (q.op === 'modifica') out = modifica(q.id, q.testo);
     else if (q.op === 'scarta') out = scarta(q.id);
+    else if (q.op === 'carica') out = sessioneCaricamento(q.nome, q.tipo, q.dimensione, q.musica);
+    else if (q.op === 'monta') out = nuovoMontaggio(q);
     else out = elenco();
   } catch (err) {
     out = { errore: String(err).substring(0, 200) };
@@ -180,6 +182,9 @@ function doPost(e) {
 
 function elenco() {
   var st = foglioStato(), clip = [], corso = [];
+  // richieste rimaste in attesa: partono subito
+  var att = st.getDataRange().getValues();
+  for (var k = 1; k < att.length; k++) if (att[k][C.stato - 1] === 'in attesa') avvia(k + 1);
   iteraCartella(CARTELLE.approvare, function (f, meta) {
     try { f.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch (x) {}
     clip.push({
@@ -216,6 +221,30 @@ function modifica(id, testo) {
   f.setTrashed(true);
   avvia(meta.riga);
   return { ok: true };
+}
+
+// caricamento diretto da telefono/PC verso Drive (anche file grandi)
+function sessioneCaricamento(nome, tipo, dimensione, musica) {
+  var meta = { name: nome, parents: [musica ? CARTELLE.musiche : CARTELLE.montare] };
+  var res = UrlFetchApp.fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable', {
+    method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+    headers: {
+      Authorization: 'Bearer ' + ScriptApp.getOAuthToken(),
+      'X-Upload-Content-Type': tipo || 'video/mp4',
+      'X-Upload-Content-Length': String(dimensione || ''),
+      Origin: 'https://sportandservicespadel.it'
+    },
+    payload: JSON.stringify(meta)
+  });
+  var url = res.getHeaders()['Location'] || res.getHeaders()['location'];
+  return url ? { url: url } : { errore: 'caricamento non avviato (' + res.getResponseCode() + ')' };
+}
+
+function nuovoMontaggio(q) {
+  if (!q.id) return { errore: 'manca il video' };
+  var riga = aggiungiRiga(q.id, q.descr || '', q.durata || '30 secondi', q.modello || 'Spot', q.musica || '');
+  avvia(riga);
+  return { ok: true, stato: foglioStato().getRange(riga, C.stato).getValue() };
 }
 
 function scarta(id) {
