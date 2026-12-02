@@ -101,6 +101,19 @@ function giornaliero() {
   for (var i = 1; i < dati.length; i++) {
     if (dati[i][C.stato - 1] === 'in attesa') avvia(i + 1);
   }
+  // clip pronte da approvare
+  var pronte = {};
+  iteraCartella(CARTELLE.approvare, function (f, meta) {
+    if (!meta.riga) return;
+    (pronte[meta.riga] = pronte[meta.riga] || []).push(f.getName().replace('.mp4', '') + ': ' + f.getUrl());
+  });
+  Object.keys(pronte).forEach(function (r) {
+    var s = st.getRange(+r, C.stato).getValue();
+    if (s === 'in montaggio' || s === 'da approvare') {
+      st.getRange(+r, C.stato).setValue('da approvare');
+      st.getRange(+r, C.clip).setValue(pronte[r].join('\n'));
+    }
+  });
   // clip rifiutate
   iteraCartella(CARTELLE.rifare, function (f, meta) {
     if (meta.riga) st.getRange(meta.riga, C.stato).setValue('da rifare');
@@ -145,7 +158,9 @@ function provaIniziale() {
   var it = DriveApp.getFolderById(CARTELLE.montare).getFiles();
   if (!it.hasNext()) { Logger.log('Nessun video in "1 Da montare"'); return; }
   var f = it.next();
-  var riga = aggiungiRiga(f.getId(), 'Gabriele, maglia gialla', '30 secondi', 'Tutti (prova)', '');
+  var st = foglioStato();
+  var riga = st.getLastRow() >= 2 && idDa(st.getRange(2, C.video).getValue()) === f.getId() ? 2 :
+    aggiungiRiga(f.getId(), 'Gabriele, maglia gialla', '30 secondi', 'Tutti (prova)', '');
   avvia(riga);
   Logger.log('Inviato: ' + f.getName() + ' -> ' + foglioStato().getRange(riga, C.stato).getValue());
 }

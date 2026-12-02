@@ -47,6 +47,24 @@ def carica(path, nome, cartella, descrizione):
     return json.load(r)["id"]
 
 
+def cestina_uguali(nome, cartella):
+    """Una sola versione: sposta nel cestino le clip con lo stesso nome."""
+    q = urllib.parse.quote("name = '%s' and '%s' in parents and trashed = false" % (nome.replace("'", "\\'"), cartella))
+    try:
+        r = json.load(urllib.request.urlopen(req("https://www.googleapis.com/drive/v3/files?q=" + q + "&supportsAllDrives=true&includeItemsFromAllDrives=true")))
+        for f in r.get("files", []):
+            urllib.request.urlopen(req("https://www.googleapis.com/drive/v3/files/%s?supportsAllDrives=true" % f["id"],
+                                       data=b'{"trashed": true}', method="PATCH", headers={"Content-Type": "application/json"}))
+    except Exception as e:
+        print("Pulizia non riuscita:", e)
+
+
+def anteprima(path, m):
+    import subprocess
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", path, "-vf", "fps=1/2,scale=320:-1,tile=4x4", "-frames:v", "1",
+                    "anteprime/%s.jpg" % m])
+
+
 def foglio(valori):
     if not P.get("foglio"):
         return
@@ -61,6 +79,7 @@ def foglio(valori):
 
 def main():
     os.makedirs("lavoro", exist_ok=True)
+    os.makedirs("anteprime", exist_ok=True)
     video = "lavoro/sorgente"
     print("Scarico il video...", flush=True)
     scarica(P["video"], video)
@@ -69,7 +88,7 @@ def main():
         brano = "lavoro/musica"
         scarica(P["musica"], brano)
     mod = (P.get("modello") or "spot").lower()
-    if mod in ("tutti", "all"):
+    if "tutti" in mod or "all" in mod:
         lista = list(MODELLI)
     else:
         lista = [next((k for k, v in MODELLI.items() if k in mod or v["nome"].lower() in mod), "spot")]
@@ -81,15 +100,16 @@ def main():
         r = monta(video, P.get("descrizione", ""), P.get("durata", "30"), m, out, brano)
         nome = "%s - %s.mp4" % (nome_base, MODELLI[m]["nome"])
         meta = json.dumps({"riga": P.get("riga"), "modello": m, "titolo": P.get("titolo", nome_base)})
+        cestina_uguali(nome, P["cartella"])
         fid = carica(out, nome, P["cartella"], meta)
+        anteprima(out, m)
         link.append("https://drive.google.com/file/d/%s/view" % fid)
         print("Caricato", nome, "(%.0f s, %d scene)" % (r["durata"], r["scene"]), flush=True)
-    foglio(["da approvare", "\n".join(link)])
+    print("FINE", len(link), "clip")
 
 
 if __name__ == "__main__":
     try:
         main()
     except Exception as e:
-        foglio(["errore: %s" % str(e)[:200], ""])
         raise
