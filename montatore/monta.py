@@ -92,8 +92,31 @@ COLORI = {
 }
 
 
+def leggi_correzioni(testo):
+    """titolo: X | slide N: TESTO | togli slide N | fermo M:SS (tempo della clip)."""
+    corr = dict(titolo=None, parole={}, togli=set(), fermi=[])
+    m = re.search(r"titolo\s*:\s*([^,;\n]+)", testo, re.I)
+    if m:
+        corr["titolo"] = m.group(1).strip()
+        testo = testo.replace(m.group(0), "")
+    for m in list(re.finditer(r"(?:togli|elimina|leva)\s+(?:la\s+)?slide\s*(\d+)", testo, re.I)):
+        corr["togli"].add(int(m.group(1)))
+        testo = testo.replace(m.group(0), "")
+    for m in list(re.finditer(r"slide\s*(\d+)\s*:\s*([^,;\n]+)", testo, re.I)):
+        v = m.group(2).strip()
+        if re.fullmatch(r"(togli|elimina|leva)(la)?", v, re.I):
+            corr["togli"].add(int(m.group(1)))
+        elif not re.fullmatch(r"ok", v, re.I):
+            corr["parole"][int(m.group(1))] = v
+        testo = testo.replace(m.group(0), "")
+    for m in list(re.finditer(r"fermo(?:\s+immagine)?\s*(?:a|al)?\s*(?:secondo\s*)?(\d{1,2}:\d{2}(?:[.,]\d+)?|\d+(?:[.,]\d+)?)", testo, re.I)):
+        corr["fermi"].append(secondi(m.group(1)))
+        testo = testo.replace(m.group(0), "")
+    return corr, testo
+
+
 def leggi_descrizione(testo):
-    testo = testo or ""
+    corr, testo = leggi_correzioni(testo or "")
     rx = r"(\d{1,2}:\d{2}(?:[.,]\d+)?|\d+(?:[.,]\d+)?)\s*(?:-|–|a)\s*(\d{1,2}:\d{2}(?:[.,]\d+)?|\d+(?:[.,]\d+)?)"
     seg = []
     for a, b in re.findall(rx, testo):
@@ -114,7 +137,7 @@ def leggi_descrizione(testo):
             altri.append(p)
     nome = altri[0] if altri else ""
     colpo = altri[1] if len(altri) > 1 else ""
-    return dict(nome=nome, colpo=colpo, colore=colore, segmenti=seg)
+    return dict(nome=nome, colpo=colpo, colore=colore, segmenti=seg, corr=corr)
 
 
 # ---------------------------------------------------------------- video
@@ -430,7 +453,7 @@ class Montatore:
 
     def intro(self, enc):
         m, inf = self.mod, self.info
-        titolo = (inf["colpo"] or "PADEL").upper()
+        titolo = (inf["corr"]["titolo"] or inf["colpo"] or "PADEL").upper()
         fT = adatta(titolo, F_ANTON, 104, 1100)
         lg = strato_testo([("IMG", logo(560), (W / 2, 175))])
         tt = strato_testo([(titolo, fT, m["testo"], (W / 2, 365))])
@@ -486,13 +509,21 @@ class Montatore:
         m = self.mod
         n = int(round(sc["dur"] * FPS))
         # tempo sorgente per ogni fotogramma d'uscita (ralenti = fotogrammi fusi)
-        idx = [i * sc["velocita"] for i in range(n)]
-        if sc.get("fermo"):
-            k = int(n * 0.45)
-            hold = int(0.6 * FPS)
-            base = idx[k]
-            idx = idx[:k] + [base] * hold + idx[k:]
-            idx = idx[:n]
+        # tempo sorgente (in fotogrammi) e avanzamento del fermo immagine per ogni fotogramma d'uscita
+        fermi = sorted(f * FPS for f in sc.get("fermi", []))
+        hold = int(0.55 * FPS)
+        idx, fq, pos = [], [], 0.0
+        while len(idx) < n:
+            if fermi and pos >= fermi[0]:
+                fermi.pop(0)
+                for h in range(hold):
+                    idx.append(pos)
+                    fq.append(h / hold)
+                continue
+            idx.append(pos)
+            fq.append(None)
+            pos += sc["velocita"]
+        idx, fq = idx[:n], fq[:n]
         cen = centri(frames, self.info["colore"])
         acc, acc2 = bgr(m["accento"]), bgr(m["accento2"])
         lay = sc["layout"]
@@ -532,9 +563,20 @@ class Montatore:
                 el.append(("RALLENTATORE", font(F_MONT, 20, "Bold"), m["accento"], (1080, 640)))
         else:
             fW = adatta(parola, F_ANTON, 92 if lay != "split3" else 80, maxw)
-            wl = fW.getbbox(parola)[2]
-            yy = ty
-            el = [(parola, fW, m["testo"], (tx, yy)), ("LINEA", wl * 0.75, 5, m["accento"], (tx, yy + 55))]
+            if fW.size < 66 and " " in parola:  # parola lunga: due righe
+                parti = parola.split()
+                tagli = [(abs(len(" ".join(parti[:k])) - len(" ".join(parti[k:]))), k) for k in range(1, len(parti))]
+                k = min(tagli)[1]
+                r1, r2 = " ".join(parti[:k]), " ".join(parti[k:])
+                fW = adatta(max(r1, r2, key=len), F_ANTON, 80, maxw)
+                wl = max(fW.getbbox(r1)[2], fW.getbbox(r2)[2])
+                yy = ty + 30
+                el = [(r1, fW, m["testo"], (tx, yy - fW.size * 1.05)), (r2, fW, m["testo"], (tx, yy)),
+                      ("LINEA", wl * 0.75, 5, m["accento"], (tx, yy + 55))]
+            else:
+                wl = fW.getbbox(parola)[2]
+                yy = ty
+                el = [(parola, fW, m["testo"], (tx, yy)), ("LINEA", wl * 0.75, 5, m["accento"], (tx, yy + 55))]
             el.append((sotto, font(F_MONT, 22, "SemiBold"), m["accento2"], (tx, yy + 82)))
             if sc["velocita"] < 0.9:
                 el.append(("RALLENTATORE", font(F_MONT, 20, "Bold"), m["accento"], (tx, yy + 112)))
@@ -554,12 +596,13 @@ class Montatore:
                 fr = s2 - a
                 f = frames[a] if fr < 0.05 or a == b else cv2.addWeighted(frames[a], 1 - fr, frames[b], fr, 0)
                 img = ritaglia(f, cen[a], pn["bw"], pn["bh"], pn["zoom"]).astype(np.float32)
-                if sc.get("fermo") and i >= int(n * 0.45) and i < int(n * 0.45) + int(0.6 * FPS):
-                    q = (i - int(n * 0.45)) / (0.6 * FPS)
-                    Mz = cv2.getRotationMatrix2D((pn["bw"] / 2, pn["bh"] / 2), 0, 1 + 0.08 * q)
+                q = fq[i]
+                if q is not None:  # fermo immagine: lampo, zoom e colore pieno
+                    Mz = cv2.getRotationMatrix2D((pn["bw"] / 2, pn["bh"] / 2), 0, 1 + 0.12 * ease(q))
                     img = cv2.warpAffine(img, Mz, (pn["bw"], pn["bh"]), borderMode=cv2.BORDER_REPLICATE)
-                    if q < 0.2:
-                        img = img + (255 - img) * (0.6 * (1 - q / 0.2))
+                    if q < 0.25:
+                        img = img + (255 - img) * (0.7 * (1 - q / 0.25))
+                    img = np.clip((img - 128) * 1.15 + 128, 0, 255)
                 pe = ease(t / 0.4)
                 ox = (1 - pe) * 90 * dirx * (-1)
                 incolla(F, img, pn["m"], pn["x"] + ox, pn["y"])
@@ -625,7 +668,7 @@ def piano(src, info, mod, durata):
             pos += need[i]
     scene = []
     parole = mod["parole"]
-    colpo = info["colpo"] or "Padel"
+    colpo = info["colpo"] or (info["corr"]["titolo"] or "").capitalize() or "Padel"
     sotto = colpo[:1].upper() + colpo[1:]
     for i in range(n):
         start, lung = pezzi[i]
@@ -636,7 +679,23 @@ def piano(src, info, mod, durata):
         par = "IMPATTO" if (v < 0.9 and "IMPATTO" in parole and mod["ralenti_finali"] < 99) else parole[i % len(parole)]
         scene.append(dict(start=start, src=d * v, dur=d, velocita=v, layout=lay, lato=(i % 2 == 0),
                           forma=mod["forme"][i % len(mod["forme"])], trans=mod["transizioni"][i % len(mod["transizioni"])],
-                          parola=par, sotto=sotto, fermo=mod.get("fermo", False)))
+                          parola=par, sotto=sotto, fermi=[d * v * 0.45] if mod.get("fermo") else []))
+    # correzioni indicate da Gianluca sulla clip precedente
+    c = info["corr"]
+    for T in c["fermi"]:
+        k = int((T - INTRO) // d)
+        if 0 <= k < n:
+            o = (T - INTRO - k * d) * scene[k]["velocita"]
+            scene[k]["fermi"] += [max(0, o - 0.35), o, o + 0.35]
+    for k, v in c["parole"].items():
+        if 1 <= k <= n:
+            scene[k - 1]["parola"] = v.upper()
+    scene = [x for i, x in enumerate(scene, 1) if i not in c["togli"]] or scene
+    if len(scene) != n:
+        d2 = contenuto / len(scene)
+        for x in scene:
+            x["src"] = d2 * x["velocita"] + (0.55 * len(x["fermi"]))
+            x["dur"] = d2
     return scene
 
 
