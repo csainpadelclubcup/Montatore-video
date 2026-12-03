@@ -129,7 +129,7 @@ def leggi_descrizione(testo):
     if corr["titolo"]:
         corr["titolo"] = pulisci(corr["titolo"])
     corr["parole"] = {k: pulisci(v) for k, v in corr["parole"].items()}
-    rx = r"(\d{1,2}:\d{2}(?:[.,]\d+)?|\d+(?:[.,]\d+)?)\s*(?:-|–|a)\s*(\d{1,2}:\d{2}(?:[.,]\d+)?|\d+(?:[.,]\d+)?)"
+    rx = r"(?:\b(?:da|dal|dai|dallo)\s+)?(\d{1,2}:\d{2}(?:[.,]\d+)?|\d+(?:[.,]\d+)?)\s*(?:-|–|\ba\b|\bal\b|\bai\b|\s)\s*(\d{1,2}:\d{2}(?:[.,]\d+)?|\d+(?:[.,]\d+)?)"
     seg = []
     for a, b in re.findall(rx, testo):
         x, y = secondi(a), secondi(b)
