@@ -115,8 +115,20 @@ def leggi_correzioni(testo):
     return corr, testo
 
 
+RX_RALL = re.compile(r"\s*\b(?:(?:da|a|al|in|con)\s+)?(?:il\s+)?(?:rallentatore|ralenti|slow[\s-]?motion)\b", re.I)
+
+
+def pulisci(t):
+    """Toglie "da rallentatore" (e simili) da titoli e didascalie."""
+    return re.sub(r"\s{2,}", " ", RX_RALL.sub("", t or "")).strip(" .,;-")
+
+
 def leggi_descrizione(testo):
     corr, testo = leggi_correzioni(testo or "")
+    testo = RX_RALL.sub("", testo)
+    if corr["titolo"]:
+        corr["titolo"] = pulisci(corr["titolo"])
+    corr["parole"] = {k: pulisci(v) for k, v in corr["parole"].items()}
     rx = r"(\d{1,2}:\d{2}(?:[.,]\d+)?|\d+(?:[.,]\d+)?)\s*(?:-|–|a)\s*(\d{1,2}:\d{2}(?:[.,]\d+)?|\d+(?:[.,]\d+)?)"
     seg = []
     for a, b in re.findall(rx, testo):
