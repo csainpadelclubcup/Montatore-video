@@ -1,6 +1,7 @@
 """I modelli di stile delle videoclip."""
 
-PAROLE_SPOT = ["TECNICA", "POSIZIONE", "CONTROLLO", "PRECISIONE", "EQUILIBRIO", "RITMO", "POTENZA", "GRINTA", "IMPATTO", "PASSIONE"]
+# Testi del modello Ralenti, usati da tutti i modelli
+PAROLE = ["TECNICA", "GESTO", "IMPATTO", "PRECISIONE", "EQUILIBRIO", "CONTROLLO", "TIMING", "FLUIDITÀ"]
 
 MODELLI = {
     "spot": dict(
@@ -10,7 +11,7 @@ MODELLI = {
         layout=["side", "side", "side", "split", "side", "side", "side", "side"],
         forme=["roundrect", "circle", "hexagon", "diamond"],
         transizioni=["zoom", "iris", "diag", "glitch", "blinds", "hex"],
-        parole=PAROLE_SPOT, musica="edm", bpm=124, tonica=57, ralenti_finali=2,
+        parole=PAROLE, musica="edm", bpm=124, tonica=57, ralenti_finali=2,
     ),
     "cinema": dict(
         nome="Cinema",
@@ -18,7 +19,7 @@ MODELLI = {
         accento="#b8a27e", accento2="#ffffff", testo="#ffffff",
         layout=["full"], forme=["roundrect"],
         transizioni=["fade", "zoom", "diag", "fade"],
-        parole=["TECNICA", "STILE", "CLASSE", "CONTROLLO", "TALENTO", "PRECISIONE", "ELEGANZA", "IMPATTO"],
+        parole=PAROLE,
         musica="cinematic", bpm=96, tonica=50, ralenti_finali=1, bande=True,
     ),
     "glitch": dict(
@@ -28,7 +29,7 @@ MODELLI = {
         layout=["side", "side", "split", "side"],
         forme=["parallelogram", "roundrect", "diamond"],
         transizioni=["glitch", "blinds", "glitch", "zoom"],
-        parole=["ENERGIA", "POTENZA", "VELOCITÀ", "GRINTA", "RITMO", "ATTACCO", "RIFLESSI", "IMPATTO"],
+        parole=PAROLE,
         musica="glitch", bpm=128, tonica=52, ralenti_finali=1,
     ),
     "ralenti": dict(
@@ -37,7 +38,7 @@ MODELLI = {
         accento="#b8a27e", accento2="#ffffff", testo="#ffffff",
         layout=["side", "full", "side"], forme=["circle", "hexagon", "roundrect"],
         transizioni=["iris", "fade", "hex"],
-        parole=["TECNICA", "GESTO", "IMPATTO", "PRECISIONE", "EQUILIBRIO", "CONTROLLO", "TIMING", "FLUIDITÀ"],
+        parole=PAROLE,
         musica="chill", bpm=90, tonica=55, ralenti_finali=99, fermo=True,
     ),
     "schermo": dict(
@@ -46,7 +47,7 @@ MODELLI = {
         accento="#b8a27e", accento2="#ffffff", testo="#ffffff",
         layout=["split", "split3", "split"], forme=["roundrect"],
         transizioni=["diag", "blinds", "iris", "zoom"],
-        parole=["TECNICA", "SQUADRA", "RITMO", "PRECISIONE", "GRINTA", "PASSIONE", "CONTROLLO", "POTENZA"],
+        parole=PAROLE,
         musica="groove", bpm=118, tonica=53, ralenti_finali=1,
     ),
 }

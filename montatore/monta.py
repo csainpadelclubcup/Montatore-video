@@ -569,8 +569,6 @@ class Montatore:
             x0 = 120 + wl / 2
             el = [(parola, fW, m["testo"], (x0, 560)), ("LINEA", wl, 6, m["accento"], (x0, 612))]
             el.append((sotto, font(F_MONT, 24, "SemiBold"), m["accento2"], (120 + font(F_MONT, 24, "SemiBold").getbbox(sotto)[2] / 2, 640)))
-            if sc["velocita"] < 0.9:
-                el.append(("RALLENTATORE", font(F_MONT, 20, "Bold"), m["accento"], (1080, 640)))
         else:
             fW = adatta(parola, F_ANTON, 92 if lay != "split3" else 80, maxw)
             if fW.size < 66 and " " in parola:  # parola lunga: due righe
@@ -588,8 +586,6 @@ class Montatore:
                 yy = ty
                 el = [(parola, fW, m["testo"], (tx, yy)), ("LINEA", wl * 0.75, 5, m["accento"], (tx, yy + 55))]
             el.append((sotto, font(F_MONT, 22, "SemiBold"), m["accento2"], (tx, yy + 82)))
-            if sc["velocita"] < 0.9:
-                el.append(("RALLENTATORE", font(F_MONT, 20, "Bold"), m["accento"], (tx, yy + 112)))
         tl = strato_testo(el)
         dirx = -1 if destra else 1
         for i in range(n):
@@ -686,7 +682,7 @@ def piano(src, info, mod, durata):
         if lung < need[i] - 0.05:  # pezzo corto: rallenta per riempire
             v = max(0.35, lung / d)
         lay = mod["layout"][i % len(mod["layout"])]
-        par = "IMPATTO" if (v < 0.9 and "IMPATTO" in parole and mod["ralenti_finali"] < 99) else parole[i % len(parole)]
+        par = parole[i % len(parole)]
         scene.append(dict(start=start, src=d * v, dur=d, velocita=v, layout=lay, lato=(i % 2 == 0),
                           forma=mod["forme"][i % len(mod["forme"])], trans=mod["transizioni"][i % len(mod["transizioni"])],
                           parola=par, sotto=sotto, fermi=[d * v * 0.45] if mod.get("fermo") else []))
